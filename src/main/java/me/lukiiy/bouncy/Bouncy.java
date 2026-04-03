@@ -46,7 +46,7 @@ public final class Bouncy extends JavaPlugin implements Listener {
                 double vy = vel.getY();
                 double vz = vel.getZ();
 
-                if (it.isOnGround() && vy <= 0.0 && Math.pow(vx, 2) + Math.pow(vy, 2) + Math.pow(vz, 2) < Math.pow(MIN_SPEED, 2)) return;
+                if (it.isOnGround() && vy <= 0.0 && (vx * vx) + (vy * vy) + (vz * vz) < MIN_SPEED * MIN_SPEED) return;
 
                 World world = it.getWorld();
                 BoundingBox box = it.getBoundingBox();
