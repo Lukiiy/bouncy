@@ -79,10 +79,10 @@ public final class Bouncy extends JavaPlugin implements Listener {
     public void fall(EntityDamageEvent e) {
         if (e.getCause() != EntityDamageEvent.DamageCause.FALL) return;
 
-        e.setCancelled(true);
-
         Entity entity = e.getEntity();
         if (!isBouncy(entity)) return;
+
+        e.setCancelled(true);
 
         entity.broadcastHurtAnimation(entity.getWorld().getPlayers().stream().filter(p -> !p.equals(entity)).toList());
         entity.getWorld().playSound(entity.getLocation(), Sound.ENTITY_GENERIC_HURT, .5f, .75f);
