@@ -85,6 +85,7 @@ public final class Bouncy extends JavaPlugin implements Listener {
         if (!isBouncy(entity)) return;
 
         entity.broadcastHurtAnimation(entity.getWorld().getPlayers().stream().filter(p -> !p.equals(entity)).toList());
+        entity.getWorld().playSound(entity.getLocation(), Sound.ENTITY_GENERIC_HURT, .5f, .75f);
 
         float fallDist = entity.getFallDistance();
 
