@@ -1,0 +1,7 @@
+name: Bouncy
+description: $description
+version: '$version'
+main: me.lukiiy.bouncy.Bouncy
+authors: [ Lukiiy ]
+api-version: '1.18'
+load: POSTWORLD
