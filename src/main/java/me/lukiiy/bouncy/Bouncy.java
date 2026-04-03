@@ -1,6 +1,7 @@
 package me.lukiiy.bouncy;
 
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -12,6 +13,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import java.util.EnumSet;
@@ -23,8 +25,9 @@ public final class Bouncy extends JavaPlugin implements Listener {
     public double friction = .9;
 
     public float knockbackMult = 9;
-    private final double probeDistance = 0.45;
     private static final double MIN_SPEED = 0.06;
+
+    private static final double COLLISION_THRESHOLD = 1.0E-4;
 
     public static final Set<EntityType> BOUNCY_TYPES = EnumSet.of(EntityType.MANNEQUIN, EntityType.PLAYER, EntityType.ZOMBIE);
 
@@ -40,39 +43,61 @@ public final class Bouncy extends JavaPlugin implements Listener {
 
                 Vector vel = it.getVelocity();
                 double vx = vel.getX();
+                double vy = vel.getY();
                 double vz = vel.getZ();
 
-                double speed = Math.sqrt(Math.pow(vx, 2) + Math.pow(vz, 2));
-                if (speed < MIN_SPEED) return;
-
-                double nx = vx / speed; // normalized
-                double nz = vz / speed; // normalized
-                double aheadCheck = probeDistance;
-
-                if (it instanceof Player p) aheadCheck += (p.getPing() / 1000.0) * speed; // no way this isn't good enough
+                if (it.isOnGround() && vy <= 0.0 && Math.pow(vx, 2) + Math.pow(vy, 2) + Math.pow(vz, 2) < Math.pow(MIN_SPEED, 2)) return;
 
                 World world = it.getWorld();
-                double px = it.getLocation().getX();
-                double py = it.getLocation().getY();
-                double pz = it.getLocation().getZ();
+                BoundingBox box = it.getBoundingBox();
 
-                double height = it.getBoundingBox().getHeight();
-                double[] offsets = { 0.1, height / 2.0, height - 0.1 };
+                boolean hitX = vx != 0.0 && collides(world, shifted(box, vx, 0, 0));
+                boolean hitY = vy > 0.0 && collides(world, shifted(box, 0, vy, 0)); // ceilings only
+                boolean hitZ = vz != 0.0 && collides(world, shifted(box, 0, 0, vz));
 
-                for (double dy : offsets) {
-                    Block ahead = world.getBlockAt((int) Math.floor(px + nx * aheadCheck), (int) Math.floor(py + dy), (int) Math.floor(pz + nz * aheadCheck));
+                if (!hitX && !hitY && !hitZ) return;
 
-                    if (ahead.isSolid() && !ahead.isLiquid()) {
-                        it.setVelocity(new Vector(-vx * friction, vel.getY(), -vz * friction));
-                        break;
-                    }
-                }
+                if (hitX) vx = -vx * bounciness;
+                if (hitY) vy = -vy * bounciness;
+                if (hitZ) vz = -vz * bounciness;
+
+                if (hitX) vx *= friction;
+                if (hitY) vy *= friction;
+                if (hitZ) vz *= friction;
+
+                it.setVelocity(new Vector(vx, vy, vz));
             });
         }, 1L, 1L);
     }
 
     private boolean isBouncy(Entity entity) {
         return BOUNCY_TYPES.contains(entity.getType());
+    }
+
+    private BoundingBox shifted(BoundingBox box, double x, double y, double z) {
+        return new BoundingBox(box.getMinX() + x, box.getMinY() + y, box.getMinZ() + z, box.getMaxX() + x, box.getMaxY() + y, box.getMaxZ() + z);
+    }
+
+    private boolean collides(World world, BoundingBox box) {
+        int minX = (int) Math.floor(box.getMinX() - COLLISION_THRESHOLD);
+        int minY = (int) Math.floor(box.getMinY() - COLLISION_THRESHOLD);
+        int minZ = (int) Math.floor(box.getMinZ() - COLLISION_THRESHOLD);
+        int maxX = (int) Math.floor(box.getMaxX() + COLLISION_THRESHOLD);
+        int maxY = (int) Math.floor(box.getMaxY() + COLLISION_THRESHOLD);
+        int maxZ = (int) Math.floor(box.getMaxZ() + COLLISION_THRESHOLD);
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    Block block = world.getBlockAt(x, y, z);
+                    if (!block.isSolid()) continue;
+
+                    if (block.getBoundingBox().overlaps(box)) return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -105,6 +130,6 @@ public final class Bouncy extends JavaPlugin implements Listener {
 
         Vector kb = event.getKnockback();
 
-        event.setKnockback(new Vector(kb.getX() * knockbackMult, kb.getY() * knockbackMult / 2, kb.getZ() * knockbackMult));
+        event.setKnockback(new Vector(kb.getX() * knockbackMult, Math.max(1, kb.getY()) * knockbackMult / 2, kb.getZ() * knockbackMult));
     }
 }
