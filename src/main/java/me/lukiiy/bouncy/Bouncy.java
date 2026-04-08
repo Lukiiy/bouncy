@@ -1,5 +1,6 @@
 package me.lukiiy.bouncy;
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
@@ -17,6 +18,9 @@ import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public final class Bouncy extends JavaPlugin implements Listener {
     public double bounciness = .85;
@@ -27,6 +31,7 @@ public final class Bouncy extends JavaPlugin implements Listener {
     private static final double COLLISION_THRESHOLD = 1.0E-4;
 
     public static final EnumSet<EntityType> BOUNCY_TYPES = EnumSet.of(EntityType.MANNEQUIN, EntityType.PLAYER, EntityType.ZOMBIE);
+    public final Map<UUID, Float> damageMultCache = new HashMap<>(); // lazy?
 
     @Override
     public void onEnable() {
@@ -111,12 +116,31 @@ public final class Bouncy extends JavaPlugin implements Listener {
         });
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void damage(EntityDamageEvent e) {
+        Entity entity = e.getEntity();
+        if (!isBouncy(entity)) return;
+
+        float mult = knockbackMult + (float) (e.getFinalDamage() / 10);
+
+        damageMultCache.put(entity.getUniqueId(), mult);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void knock(EntityKnockbackEvent event) {
-        if (!isBouncy(event.getEntity())) return;
+    public void knock(EntityKnockbackEvent e) {
+        Entity entity = e.getEntity();
+        if (!isBouncy(entity)) return;
 
-        Vector kb = event.getKnockback();
+        Float mult = damageMultCache.remove(entity.getUniqueId());
+        if (mult == null) mult = knockbackMult;
 
-        event.setKnockback(new Vector(kb.getX() * knockbackMult, Math.max(1, kb.getY()) * knockbackMult / 2, kb.getZ() * knockbackMult));
+        Vector kb = e.getKnockback();
+
+        e.setKnockback(new Vector(kb.getX() * mult, Math.max(1, kb.getY()) * mult / 2, kb.getZ() * mult));
+    }
+
+    @EventHandler
+    public void entityRemove(EntityRemoveFromWorldEvent e) {
+        damageMultCache.remove(e.getEntity().getUniqueId());
     }
 }
