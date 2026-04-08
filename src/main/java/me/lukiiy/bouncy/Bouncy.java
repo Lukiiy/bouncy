@@ -121,9 +121,7 @@ public final class Bouncy extends JavaPlugin implements Listener {
         Entity entity = e.getEntity();
         if (!isBouncy(entity)) return;
 
-        float mult = knockbackMult + (float) (e.getFinalDamage() / 10);
-
-        damageMultCache.put(entity.getUniqueId(), mult);
+        damageMultCache.put(entity.getUniqueId(), knockbackMult + (float) (e.getFinalDamage() / 10));
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
