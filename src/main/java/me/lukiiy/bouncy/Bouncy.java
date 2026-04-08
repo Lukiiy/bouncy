@@ -23,7 +23,7 @@ public final class Bouncy extends JavaPlugin implements Listener {
     public double friction = .9;
     public float knockbackMult = 9;
 
-    private static final double MIN_SPEED = 0.06;
+    private static final double MIN_SPEED = .06;
     private static final double COLLISION_THRESHOLD = 1.0E-4;
 
     public static final EnumSet<EntityType> BOUNCY_TYPES = EnumSet.of(EntityType.MANNEQUIN, EntityType.PLAYER, EntityType.ZOMBIE);
@@ -40,14 +40,14 @@ public final class Bouncy extends JavaPlugin implements Listener {
             double vy = vel.getY();
             double vz = vel.getZ();
 
-            if (it.isOnGround() && vy <= 0.0 && (vx * vx) + (vy * vy) + (vz * vz) < MIN_SPEED * MIN_SPEED) return;
+            if (it.isOnGround() && vy <= 0 && (vx * vx) + (vy * vy) + (vz * vz) < MIN_SPEED * MIN_SPEED) return;
 
             World world = it.getWorld();
             BoundingBox box = it.getBoundingBox().clone();
 
-            boolean hitX = vx != 0.0 && collides(world, box.shift(vx, 0, 0));
-            boolean hitY = vy > 0.0 && collides(world, box.shift(0, vy, 0));
-            boolean hitZ = vz != 0.0 && collides(world, box.shift(0, 0, vz));
+            boolean hitX = vx != 0 && collides(world, box.shift(vx, 0, 0));
+            boolean hitY = vy > 0 && collides(world, box.shift(0, vy, 0));
+            boolean hitZ = vz != 0 && collides(world, box.shift(0, 0, vz));
 
             if (!hitX && !hitY && !hitZ) return;
 
