@@ -1,12 +1,12 @@
 package me.lukiiy.bouncy;
 
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,65 +17,52 @@ import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import java.util.EnumSet;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 public final class Bouncy extends JavaPlugin implements Listener {
     public double bounciness = .85;
     public double friction = .9;
-
     public float knockbackMult = 9;
-    private static final double MIN_SPEED = 0.06;
 
+    private static final double MIN_SPEED = 0.06;
     private static final double COLLISION_THRESHOLD = 1.0E-4;
 
-    public static final Set<EntityType> BOUNCY_TYPES = EnumSet.of(EntityType.MANNEQUIN, EntityType.PLAYER, EntityType.ZOMBIE);
+    public static final EnumSet<EntityType> BOUNCY_TYPES = EnumSet.of(EntityType.MANNEQUIN, EntityType.PLAYER, EntityType.ZOMBIE);
 
     @Override
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
 
-        getServer().getGlobalRegionScheduler().runAtFixedRate(this, (task) -> {
-            Set<LivingEntity> bouncyEntities = getServer().getOnlinePlayers().stream().map(Player::getWorld).collect(Collectors.toSet()).stream().flatMap(world -> world.getLivingEntities().stream()).filter(e -> isBouncy(e) && !e.isDead()).collect(Collectors.toSet());
+        getServer().getGlobalRegionScheduler().runAtFixedRate(this, (task) -> Bukkit.getWorlds().stream().filter(it -> it.getPlayerCount() > 0).flatMap(world -> world.getLivingEntities().stream()).filter(e -> isBouncy(e) && !e.isDead()).forEach(it -> {
+            if (it instanceof Player p && p.getGameMode().isInvulnerable()) return;
 
-            bouncyEntities.forEach(it -> {
-                if (it instanceof Player p && p.isFlying()) return;
+            Vector vel = it.getVelocity();
+            double vx = vel.getX();
+            double vy = vel.getY();
+            double vz = vel.getZ();
 
-                Vector vel = it.getVelocity();
-                double vx = vel.getX();
-                double vy = vel.getY();
-                double vz = vel.getZ();
+            if (it.isOnGround() && vy <= 0.0 && (vx * vx) + (vy * vy) + (vz * vz) < MIN_SPEED * MIN_SPEED) return;
 
-                if (it.isOnGround() && vy <= 0.0 && (vx * vx) + (vy * vy) + (vz * vz) < MIN_SPEED * MIN_SPEED) return;
+            World world = it.getWorld();
+            BoundingBox box = it.getBoundingBox().clone();
 
-                World world = it.getWorld();
-                BoundingBox box = it.getBoundingBox();
+            boolean hitX = vx != 0.0 && collides(world, box.shift(vx, 0, 0));
+            boolean hitY = vy > 0.0 && collides(world, box.shift(0, vy, 0));
+            boolean hitZ = vz != 0.0 && collides(world, box.shift(0, 0, vz));
 
-                boolean hitX = vx != 0.0 && collides(world, shifted(box, vx, 0, 0));
-                boolean hitY = vy > 0.0 && collides(world, shifted(box, 0, vy, 0)); // ceilings only
-                boolean hitZ = vz != 0.0 && collides(world, shifted(box, 0, 0, vz));
+            if (!hitX && !hitY && !hitZ) return;
 
-                if (!hitX && !hitY && !hitZ) return;
+            double fBouncy = bounciness * friction;
 
-                if (hitX) vx = -vx * bounciness;
-                if (hitY) vy = -vy * bounciness;
-                if (hitZ) vz = -vz * bounciness;
+            if (hitX) vx = -vx * fBouncy;
+            if (hitY) vy = -vy * fBouncy;
+            if (hitZ) vz = -vz * fBouncy;
 
-                if (hitX) vx *= friction;
-                if (hitY) vy *= friction;
-                if (hitZ) vz *= friction;
-
-                it.setVelocity(new Vector(vx, vy, vz));
-            });
-        }, 1L, 1L);
+            it.setVelocity(new Vector(vx, vy, vz));
+        }), 1L, 1L);
     }
 
     private boolean isBouncy(Entity entity) {
         return BOUNCY_TYPES.contains(entity.getType());
-    }
-
-    private BoundingBox shifted(BoundingBox box, double x, double y, double z) {
-        return new BoundingBox(box.getMinX() + x, box.getMinY() + y, box.getMinZ() + z, box.getMaxX() + x, box.getMaxY() + y, box.getMaxZ() + z);
     }
 
     private boolean collides(World world, BoundingBox box) {
@@ -114,7 +101,7 @@ public final class Bouncy extends JavaPlugin implements Listener {
 
         float fallDist = entity.getFallDistance();
 
-        getServer().getScheduler().runTask(this, () -> {
+        getServer().getGlobalRegionScheduler().run(this, (task) -> {
             if (!entity.isValid()) return;
 
             Vector vel = entity.getVelocity();
